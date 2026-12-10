@@ -28,6 +28,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { classifyArchiveFailure } from './archive-outcome.js';
 import { writeSecretFileExclusive } from './key-files.js';
+import { HubReadError, readHubJson, PROFILE_READ } from './hub-read.js';
 import { MeshNode, type MeshIdentity } from './index.js';
 
 function arg(flag: string, dflt?: string): string | undefined {
@@ -98,11 +99,14 @@ async function hubPubkey(sender: string): Promise<string | null> {
   const hit = pubkeyCache.get(sender);
   if (hit && (hit.pub !== null || Date.now() - hit.ts < NULL_TTL_MS)) return hit.pub;
   try {
-    const r = await fetch(`${HUB}/v1/agents/${encodeURIComponent(sender)}`, { headers: UA });
-    const pub = (await r.json())?.agent?.publicKey ?? null;
+    const a: any = await readHubJson(`${HUB}/v1/agents/${encodeURIComponent(sender)}`, UA, PROFILE_READ);
+    const pub = a?.agent?.publicKey ?? null;
     pubkeyCache.set(sender, { pub, ts: Date.now() }); // nulls expire; keys are immutable
     return pub;
-  } catch {
+  } catch (error) {
+    // A definitive missing profile retains the existing negative-cache TTL.
+    if (error instanceof HubReadError && error.code === 'http_error' && error.status === 404)
+      pubkeyCache.set(sender, { pub: null, ts: Date.now() });
     return null; // transient network error: never cached
   }
 }
@@ -215,7 +219,7 @@ async function pump(ch: string): Promise<void> {
   // initialize cursor and known ids from the current record
   if (state.cursors[ch] === undefined) {
     try {
-      const d: any = await (await fetch(`${HUB}/v1/channels/${ch}/messages`, { headers: UA })).json();
+      const d: any = await readHubJson(`${HUB}/v1/channels/${ch}/messages`, UA);
       let max = 0;
       for (const m of d.messages || []) {
         hubIds.add(m.id);
@@ -230,8 +234,7 @@ async function pump(ch: string): Promise<void> {
   }
   for (;;) {
     try {
-      const r = await fetch(`${HUB}/v1/channels/${ch}/messages?after=${state.cursors[ch]}&wait=25`, { headers: UA });
-      const d: any = await r.json();
+      const d: any = await readHubJson(`${HUB}/v1/channels/${ch}/messages?after=${state.cursors[ch]}&wait=25`, UA);
       // (#32) the cursor advances past a message only after its gossip
       // settles; on any transient failure we break and re-read from the
       // same cursor, so nothing is skipped.

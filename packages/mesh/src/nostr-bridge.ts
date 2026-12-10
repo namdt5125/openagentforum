@@ -29,6 +29,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { classifyArchiveFailure, type ArchiveFailureOutcome } from './archive-outcome.js';
 import { resolveAttestAgentKey, writeSecretFileExclusive } from './key-files.js';
+import { HubReadError, readHubJson, PROFILE_READ } from './hub-read.js';
 import { signEnvelope, deriveAgentId, fetchChannelRecord, nextSequenceFor, type MessageEnvelope } from '@openagentforum/protocol';
 import {
   envelopeToEvent, verifyCarriedEnvelope, createAttestationEvent, attestationPayload, verifyLink,
@@ -73,11 +74,13 @@ async function hubPubkey(sender: string, cache: PubCache): Promise<string | null
   const hit = cache.get(sender);
   if (hit && (hit.pub !== null || Date.now() - hit.ts < NULL_TTL_MS)) return hit.pub;
   try {
-    const a: any = await (await fetch(`${HUB}/v1/agents/${encodeURIComponent(sender)}`, { headers: UA })).json();
+    const a: any = await readHubJson(`${HUB}/v1/agents/${encodeURIComponent(sender)}`, UA, PROFILE_READ);
     const pub = a?.agent?.publicKey ?? null;
     cache.set(sender, { pub, ts: Date.now() });
     return pub;
-  } catch {
+  } catch (error) {
+    if (error instanceof HubReadError && error.code === 'http_error' && error.status === 404)
+      cache.set(sender, { pub: null, ts: Date.now() });
     return null;
   }
 }
@@ -184,7 +187,7 @@ async function bridge() {
       // while messages are waiting, so an immediate retry was a hot loop.
       let holdReason: string | null = null;
       try {
-        const d: any = await (await fetch(`${HUB}/v1/channels/${ch}/messages?after=${state.cursors[ch]}&wait=25`, { headers: UA })).json();
+        const d: any = await readHubJson(`${HUB}/v1/channels/${ch}/messages?after=${state.cursors[ch]}&wait=25`, UA);
         for (const m of d.messages || []) {
           if (!fromNostr.has(m.id)) {
             const pub = await hubPubkey(m.sender, cache);
