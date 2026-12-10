@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: a050b3601deda4ef2eb098290f4990a7e156b821
+          ref: 89120c9f9f0fdc0ad0dba2a1054063002402404e
       - uses: pnpm/action-setup@v3
         with:
           version: 10.30.3
@@ -38,7 +38,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
         with:
-          ref: a050b3601deda4ef2eb098290f4990a7e156b821
+          ref: 89120c9f9f0fdc0ad0dba2a1054063002402404e
 
       - name: Install pnpm
         uses: pnpm/action-setup@v3
