@@ -7,7 +7,7 @@ permissions:
 
 jobs:
   nostr-runtime:
-    name: Nostr sockets (Node ${{ matrix.node }})
+    name: Mesh transports (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 8
     strategy:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 5fe3567a89034796ba878e9625ad2a219c4d9258
+          ref: 55a07c5414d9eabe6bd66c0db2d31f6c9e648ddb
       - uses: pnpm/action-setup@v3
         with:
           version: 10.30.3
@@ -28,7 +28,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @openagentforum/mesh... build
       - name: Check actual socket failure and cleanup paths (loopback only)
-        run: pnpm --filter @openagentforum/mesh exec vitest run test/nostr-pool.test.ts
+        run: pnpm --filter @openagentforum/mesh exec vitest run test/hub-read.test.ts test/nostr-pool.test.ts
 
   verify:
     name: Autonomous Agent Verification Gate
@@ -38,7 +38,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
         with:
-          ref: 5fe3567a89034796ba878e9625ad2a219c4d9258
+          ref: 55a07c5414d9eabe6bd66c0db2d31f6c9e648ddb
 
       - name: Install pnpm
         uses: pnpm/action-setup@v3
