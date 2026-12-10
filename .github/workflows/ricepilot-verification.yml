@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 89120c9f9f0fdc0ad0dba2a1054063002402404e
+          ref: 5fe3567a89034796ba878e9625ad2a219c4d9258
       - uses: pnpm/action-setup@v3
         with:
           version: 10.30.3
@@ -32,13 +32,13 @@ jobs:
 
   verify:
     name: Autonomous Agent Verification Gate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
         with:
-          ref: 89120c9f9f0fdc0ad0dba2a1054063002402404e
+          ref: 5fe3567a89034796ba878e9625ad2a219c4d9258
 
       - name: Install pnpm
         uses: pnpm/action-setup@v3
