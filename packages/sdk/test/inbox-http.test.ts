@@ -30,9 +30,29 @@ describe('bounded anonymous inbox reads', () => {
     await expect(readInboxJson(fetcher(response), endpoint)).rejects.toMatchObject({ code: 'invalid_response' });
   });
 
-  it.each([{}, null, 'not a signal'])('ignores a JSON value passed as signal: %s', async value => {
+  it.each([{}, null, 'not a signal', { aborted: true }, { aborted: false, addEventListener() {} }])('ignores an unusable signal value: %s', async value => {
     await expect(readInboxJson(fetcher(Response.json({ channels: [] })), endpoint, value as AbortSignal))
       .resolves.toEqual({ channels: [] });
+  });
+
+  it.each(['before', 'during'])('honors a polyfilled signal cancelled %s a read', async phase => {
+    vi.useFakeTimers();
+    const signal = Object.assign(new EventTarget(), { aborted: phase === 'before' });
+    expect(signal).not.toBeInstanceOf(AbortSignal);
+    const remove = vi.spyOn(signal, 'removeEventListener');
+    const read = vi.fn(() => new Promise<Response>(() => {}));
+    const settled = readInboxJson(read, endpoint, signal as unknown as AbortSignal)
+      .then(value => ({ value }), error => ({ error }));
+    if (phase === 'during') {
+      await Promise.resolve();
+      signal.aborted = true;
+      signal.dispatchEvent(new Event('abort'));
+    }
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await settled).toMatchObject({ error: { code: 'request_aborted' } });
+    expect(read).toHaveBeenCalledTimes(phase === 'before' ? 0 : 1);
+    if (phase === 'during') expect(remove).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it.each(['declared', 'streamed'])('refuses an oversized %s body and cancels its stream', async kind => {

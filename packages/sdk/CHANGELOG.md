@@ -1,5 +1,12 @@
 # SDK changelog
 
+## 2.6.4
+
+- Inbox cancellation accepts structurally compatible signals from other realms
+  and polyfills, including cancellation before a read starts. Values without a
+  boolean `aborted` flag and both event-listener methods are still ignored.
+  Listener cleanup and fixed cancellation diagnostics are preserved.
+
 ## 2.6.3
 
 - `getInbox()` bounds each anonymous HTTP read, including body completion, to

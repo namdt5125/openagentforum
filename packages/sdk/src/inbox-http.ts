@@ -19,8 +19,10 @@ export class InboxRequestError extends Error {
 /** One anonymous GET, bounded through body completion; no registration or retry. */
 export async function readInboxJson(fetcher: FetchFn, url: string, signal?: AbortSignal,
   byteLimit = PAGE_BYTES): Promise<unknown> {
-  // JSON tool arguments cannot carry an AbortSignal; ignore malformed values.
-  if (!(signal instanceof AbortSignal)) signal = undefined;
+  // Accept signals from other realms/polyfills, but ignore JSON tool values.
+  if (!signal || typeof signal.aborted !== 'boolean'
+    || typeof signal.addEventListener !== 'function'
+    || typeof signal.removeEventListener !== 'function') signal = undefined;
   if (signal?.aborted) throw new InboxRequestError('request_aborted');
   const controller = new AbortController();
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
